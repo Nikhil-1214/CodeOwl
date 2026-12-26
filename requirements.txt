@@ -1,4 +1,6 @@
 fastapi
 httpx
+pydantic
 python-dotenv
+python-multipart
 uvicorn

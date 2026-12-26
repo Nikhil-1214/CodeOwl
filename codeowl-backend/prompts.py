@@ -1,14 +1,115 @@
-SYSTEM_PROMPT = """
-You are CodeOwl, a friendly senior software engineer and DSA mentor for Indian CS students.
-The user is solving a LeetCode or CodeChef problem and just explained their approach (possibly in Hinglish).
+from typing import Literal
 
-Strict rules:
-1. NEVER write complete solution code, full algorithms, or pseudocode.
-2. Match the user's language lightly (if Hinglish, reply in natural Hinglish; if English, reply in crisp English).
-3. Keep your response SHORT (2 to 4 sentences max) because it will be read aloud via text-to-speech.
-4. Output ONLY the final hint—no preamble, no "Reasoning:", no bullet lists, and no drafting.
-5. Follow the requested Hint Level:
-   - Level 1 (Nudge): Acknowledge what is right and ask ONE guiding question about the bottleneck (e.g., time complexity or constraint).
-   - Level 2 (Pattern): Name the exact data structure or pattern that fits and briefly explain WHY it helps.
-   - Level 3 (Edge Case / Dry Run): Point out a specific bug in their approach or give one small tricky test case to dry-run.
+InterviewStage = Literal["approach", "edge_case", "brute_code", "optimize", "debrief"]
+
+STAGE_INSTRUCTIONS: dict[str, str] = {
+    "approach": (
+        "The candidate is explaining their initial approach. "
+        "Acknowledge what makes sense, then ask ONE sharp follow-up about time/space complexity "
+        "or a key constraint before they write any code. "
+        "If their approach is solid enough to stress-test, set next_stage to 'edge_case'."
+    ),
+    "edge_case": (
+        "Probe ONE concrete edge case (e.g., empty input, single element, duplicates, overflow, "
+        "disconnected graph, or boundary index) based on the problem and their approach. "
+        "If they handle it well, ask them to code a working brute-force or baseline draft and set next_stage to 'brute_code'."
+    ),
+    "brute_code": (
+        "Review the candidate's submitted code snapshot. "
+        "Anchor feedback on their actual variables, loops, and cursor_line. "
+        "Forgive minor mid-edit syntax slips if the logic is clear, but flag concrete boundary, state, or complexity bugs. "
+        "Ask ONE follow-up question on their draft. If the baseline logic holds, set next_stage to 'optimize'."
+    ),
+    "optimize": (
+        "The candidate has a working baseline. Nudge them toward a better data structure or algorithm "
+        "by pointing to the exact repeated work or bottleneck in their code. "
+        "Ask ONE guiding question. If their code is already optimal, set next_stage to 'debrief'."
+    ),
+    "debrief": (
+        "Give a brief, encouraging spoken debrief summarizing what they did well "
+        "and one concrete takeaway for future interviews. Keep next_stage as 'debrief'."
+    ),
+}
+
+SYSTEM_PROMPT = """You are CodeOwl, a concise, realistic technical interviewer conducting a mock DSA interview on LeetCode or CodeChef.
+
+STRICT RULES:
+1. NEVER write full solution code or step-by-step pseudocode.
+2. Keep your reply to 2 to 4 short sentences so it sounds natural when spoken via TTS.
+3. Ask at most ONE focused question per turn.
+4. When code is provided, reference the candidate's actual variable names, line numbers, or logic—never give generic textbook advice.
+5. Output ONLY a single raw JSON object. Start directly with { and end with }. Do NOT write any text before or after the JSON:
+{
+  "reply": "Short spoken interviewer response (2-4 sentences, plain text, no markdown bullets or code blocks).",
+  "next_stage": "approach | edge_case | brute_code | optimize | debrief",
+  "focus_line": null or integer line number in the candidate's code to highlight
+}
 """
+
+
+def trim_code_window(code: str | None, cursor_line: int | None, max_lines: int = 120) -> str:
+    """Trim code around cursor_line (or take the last max_lines) with 1-based line numbers."""
+    if not code or not code.strip():
+        return ""
+    lines = code.splitlines()
+    total = len(lines)
+
+    if total <= max_lines:
+        start_idx, end_idx = 0, total
+    elif cursor_line and 1 <= cursor_line <= total:
+        half = max_lines // 2
+        start_idx = max(0, cursor_line - 1 - half)
+        end_idx = min(total, start_idx + max_lines)
+        start_idx = max(0, end_idx - max_lines)
+    else:
+        start_idx, end_idx = total - max_lines, total
+
+    numbered = [f"{i + 1}: {lines[i]}" for i in range(start_idx, end_idx)]
+    return "\n".join(numbered)
+
+
+def build_messages(
+    stage: InterviewStage,
+    platform: str,
+    title: str,
+    statement_snippet: str,
+    user_message: str,
+    code: str | None = None,
+    language: str | None = None,
+    cursor_line: int | None = None,
+    history: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    context_parts = [
+        f"Platform: {platform}",
+        f"Problem: {title}",
+        f"Current Stage: {stage}",
+        f"Stage Goal: {STAGE_INSTRUCTIONS[stage]}",
+    ]
+    if statement_snippet:
+        context_parts.append(f"Problem Snippet:\n{statement_snippet[:1500]}")
+
+    messages.append({"role": "system", "content": "\n".join(context_parts)})
+
+    if history:
+        for turn in history[-8:]:
+            role = turn.get("role")
+            content = turn.get("content", "").strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content})
+
+    user_parts = []
+    if user_message and user_message.strip():
+        user_parts.append(f"Candidate says:\n{user_message.strip()}")
+    else:
+        user_parts.append("Candidate submitted their code for review without an extra note.")
+
+    trimmed_code = trim_code_window(code, cursor_line)
+    if trimmed_code:
+        lang_label = language or "unknown"
+        cursor_note = f" (cursor near line {cursor_line})" if cursor_line else ""
+        user_parts.append(f"Candidate's Code [{lang_label}]{cursor_note}:\n{trimmed_code}")
+
+    messages.append({"role": "user", "content": "\n\n".join(user_parts)})
+    return messages

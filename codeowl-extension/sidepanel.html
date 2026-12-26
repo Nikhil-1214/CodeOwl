@@ -2,66 +2,245 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>CodeOwl</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeOwl — Mock Interview</title>
   <style>
+    :root {
+      --bg-deep: #040711;
+      --card-bg: rgba(13, 21, 38, 0.78);
+      --card-border: rgba(148, 210, 255, 0.18);
+      --ice: #7dd3fc;
+      --gold: #f6d365;
+      --gold-deep: #d9a036;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --danger: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      font-family: system-ui, sans-serif;
-      background: #0f172a;
-      color: #f1f5f9;
-      margin: 0;
-      padding: 16px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #0f1f3d 0%, var(--bg-deep) 60%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 14px;
+      overflow-x: hidden;
+      position: relative;
     }
-    h2 { margin: 0 0 12px; font-size: 18px; color: #38bdf8; }
-    label { display: block; font-size: 12px; color: #94a3b8; margin: 10px 0 4px; }
-    input, textarea, select, button {
+
+    /* Subtle Winter Snowfall */
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,0.6), transparent),
+        radial-gradient(2px 2px at 90px 80px, rgba(125,211,252,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 160px 40px, rgba(246,211,101,0.45), transparent),
+        radial-gradient(2px 2px at 240px 120px, rgba(255,255,255,0.5), transparent);
+      background-size: 260px 260px;
+      animation: snowfall 16s linear infinite;
+      opacity: 0.55;
+    }
+    @keyframes snowfall {
+      from { background-position: 0 0; }
+      to { background-position: 40px 260px; }
+    }
+
+    .app { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Header */
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .brand {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--gold);
+    }
+    .stage-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(125, 211, 252, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: var(--ice);
+      text-transform: uppercase;
+    }
+    .problem-badge {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Settings */
+    details.settings { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+    details.settings summary { cursor: pointer; color: var(--ice); }
+    .settings-grid { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    input[type="text"], input[type="password"], textarea {
       width: 100%;
-      box-sizing: border-box;
-      border-radius: 6px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      padding: 8px;
-      font-size: 13px;
+      background: rgba(4, 7, 17, 0.85);
+      border: 1px solid rgba(148, 210, 255, 0.22);
+      border-radius: 8px;
+      color: var(--text-main);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      outline: none;
     }
-    textarea { resize: vertical; min-height: 80px; }
+    input:focus, textarea:focus { border-color: var(--gold); }
+    textarea { resize: vertical; min-height: 70px; line-height: 1.4; }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
     button {
-      margin-top: 12px;
-      background: #0284c7;
+      flex: 1;
       border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
     }
-    button:hover { background: #0369a1; }
-    #output {
-      margin-top: 14px;
-      padding: 10px;
-      border-radius: 6px;
-      background: #1e293b;
-      border-left: 3px solid #38bdf8;
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+      color: #0b0f19;
+    }
+    .btn-ice {
+      background: rgba(125, 211, 252, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: var(--ice);
+    }
+    .btn-danger {
+      background: rgba(251, 113, 133, 0.18);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: var(--danger);
+    }
+
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--ice);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .reply-box {
       font-size: 13px;
       line-height: 1.5;
-      white-space: pre-wrap;
+      color: var(--text-main);
+      min-height: 48px;
+      background: rgba(4, 7, 17, 0.6);
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid rgba(246, 211, 101, 0.18);
     }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .toggle-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .status-line { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; }
   </style>
 </head>
 <body>
-  <h2>CodeOwl</h2>
+  <div class="snow-layer"></div>
 
-  <label for="apiKey">Sarvam API Key (BYOK — optional in local dev)</label>
-  <input id="apiKey" type="password" placeholder="sk_..." />
+  <div class="app">
+    <!-- Header -->
+    <div class="card">
+      <div class="header-top">
+        <div class="brand">❄️ CodeOwl · 2027</div>
+        <span id="stagePill" class="stage-pill">IDLE</span>
+      </div>
+      <div id="problemBadge" class="problem-badge">Open a LeetCode or CodeChef problem...</div>
 
-  <label for="approach">Your Approach (English or Hinglish)</label>
-  <textarea id="approach" placeholder="Main brute force double loop soch raha hu..."></textarea>
+      <details class="settings">
+        <summary>Settings (Backend & BYOK)</summary>
+        <div class="settings-grid">
+          <input id="backendUrl" type="text" value="http://127.0.0.1:8000" placeholder="Backend URL" />
+          <input id="sarvamKey" type="password" placeholder="Optional X-Sarvam-Key (uses backend .env if blank)" />
+        </div>
+      </details>
+    </div>
 
-  <label for="hintLevel">Hint Level</label>
-  <select id="hintLevel">
-    <option value="1">Level 1 — Gentle Nudge</option>
-    <option value="2">Level 2 — Pattern / Data Structure</option>
-    <option value="3">Level 3 — Edge Case / Dry Run</option>
-  </select>
+    <!-- Card 1: Approach & Voice -->
+    <div class="card">
+      <div class="card-title">
+        <span>🎙️ Your Approach / Answer</span>
+        <span id="micStatus">Ready</span>
+      </div>
+      <textarea id="userInput" placeholder="Explain your approach aloud or type it here..."></textarea>
+      <div class="btn-row">
+        <button id="startBtn" class="btn-gold">Start Mock Interview</button>
+        <button id="micBtn" class="btn-ice" disabled>Speak (Saaras)</button>
+      </div>
+      <div class="btn-row">
+        <button id="sendBtn" class="btn-ice" disabled>Send Turn</button>
+      </div>
+    </div>
 
-  <button id="askBtn">Get Hint</button>
-  <div id="output">Open a LeetCode or CodeChef problem and click Get Hint.</div>
+    <!-- Card 2: Interviewer Probe -->
+    <div class="card">
+      <div class="card-title">
+        <span>🦉 Interviewer (Bulbul TTS)</span>
+        <span id="focusLineBadge"></span>
+      </div>
+      <div id="replyBox" class="reply-box">
+        Click <strong>Start Mock Interview</strong> to pitch your approach. I’ll stay quiet while you code.
+      </div>
+      <div class="btn-row">
+        <button id="replayBtn" class="btn-ice" disabled>Replay Voice</button>
+        <button id="codingPauseBtn" class="btn-ice" disabled>Start Coding (Mute)</button>
+      </div>
+    </div>
+
+    <!-- Card 3: Coding Pause & Code Review -->
+    <div class="card">
+      <div class="card-title">
+        <span>⏸️ Coding Pause</span>
+        <span id="codeMeta">Silent</span>
+      </div>
+      <div class="toggle-row">
+        <label>
+          <input id="includeCode" type="checkbox" checked />
+          Include editor code on review
+        </label>
+      </div>
+      <button id="reviewCodeBtn" class="btn-gold" disabled>Review My Code</button>
+      <div id="statusLine" class="status-line">Waiting to start session.</div>
+    </div>
+  </div>
 
   <script src="sidepanel.js"></script>
 </body>

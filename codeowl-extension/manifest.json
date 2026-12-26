@@ -1,33 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "CodeOwl - DSA Hint Companion",
+  "name": "CodeOwl — Mock Interview Companion",
   "version": "1.0.0",
-  "description": "Socratic Hinglish/English hints while you solve LeetCode and CodeChef problems.",
-  "permissions": ["storage", "activeTab", "sidePanel"],
+  "description": "Voice-first DSA mock interviewer powered by Sarvam AI.",
+  "permissions": ["sidePanel", "activeTab", "scripting", "storage"],
   "host_permissions": [
     "https://leetcode.com/*",
-    "https://www.codechef.com/*",
-    "http://127.0.0.1:8000/*"
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "side_panel": {
-    "default_path": "sidepanel.html"
-  },
   "action": {
     "default_title": "Open CodeOwl"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://leetcode.com/problems/*",
-        "https://www.codechef.com/problems/*",
-        "https://www.codechef.com/practice/course/*",
-        "https://www.codechef.com/*/problems/*"
-      ],
-      "js": ["content.js"],
-      "run_at": "document_idle"
-    }
-  ]
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
 }

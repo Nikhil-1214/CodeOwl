@@ -1,3 +1,3 @@
 chrome.sidePanel
   .setPanelBehavior({ openPanelOnActionClick: true })
-  .catch((error) => console.error(error));
+  .catch((err) => console.error("Side panel error:", err));
