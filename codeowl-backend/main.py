@@ -7,9 +7,10 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from prompts import InterviewStage, build_messages
+from prompts import InterviewStage, build_messages, build_scorecard_messages
 
 load_dotenv()
 
@@ -21,9 +22,29 @@ SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 
 app = FastAPI(title="CodeOwl Mock Interview API")
 
+ORIGIN_REGEX = re.escape(os.getenv("EXTENSION_ORIGIN", "")) or r"chrome-extension://[a-p]{32}"
+
+
+@app.middleware("http")
+async def block_other_origins(request, call_next):
+    origin = request.headers.get("origin")
+    if origin and not re.fullmatch(ORIGIN_REGEX, origin):
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed."})
+    return await call_next(request)
+
+
+@app.exception_handler(httpx.HTTPError)
+async def sarvam_network_error(request, exc):
+    timed_out = isinstance(exc, httpx.TimeoutException)
+    return JSONResponse(
+        status_code=504 if timed_out else 502,
+        content={"detail": "Sarvam timed out. Try again." if timed_out else "Could not reach Sarvam."},
+    )
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Tighten to chrome-extension://<ID> after publishing
+    allow_origin_regex=ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -53,6 +74,26 @@ class InterviewTurnResponse(BaseModel):
     tts_text: str
     next_stage: InterviewStage
     focus_line: int | None = None
+
+
+class ScorecardRequest(BaseModel):
+    platform: str = "LeetCode"
+    title: str = "Untitled Problem"
+    statement_snippet: str = ""
+    history: list[HistoryTurn] = Field(min_length=1)
+    code: str | None = None
+    language: str | None = None
+
+
+class Scorecard(BaseModel):
+    scores: dict[str, int | None]
+    overall: float | None
+    summary: str
+    strength: str
+    improve: str
+
+
+SCORE_KEYS = ("approach", "complexity", "edge_cases", "code", "communication")
 
 
 class TTSRequest(BaseModel):
@@ -96,7 +137,8 @@ def parse_model_json(raw_text: str | None, fallback_stage: InterviewStage) -> In
         )
     except json.JSONDecodeError:
         # Fallback: strip any trailing JSON-like block if parsing still fails
-        plain = re.sub(r'\{\s*"reply"[\s\S]*$', "", cleaned).strip() or cleaned
+        found = re.search(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)', cleaned)
+        plain = found.group(1).replace('\\"', '"').replace("\\n", " ").rstrip("\\") if found else cleaned
         return InterviewTurnResponse(
             reply=plain,
             tts_text=plain,
@@ -163,6 +205,53 @@ async def interview_turn(
         )
 
     return parse_model_json(raw_content, fallback_stage=req.stage)
+
+
+def parse_scorecard(raw: str, has_code: bool) -> Scorecard:
+    try:
+        data = json.loads(re.search(r"\{[\s\S]*\}", raw).group(0))
+    except (AttributeError, json.JSONDecodeError):
+        raise HTTPException(status_code=502, detail="Could not read the scorecard. Try again.")
+    scores = {}
+    for key in SCORE_KEYS:
+        value = data.get(key)
+        scores[key] = min(5, max(1, value)) if type(value) is int else None
+    if not has_code:
+        scores["code"] = None
+    rated = [v for v in scores.values() if v is not None]
+    return Scorecard(
+        scores=scores,
+        overall=round(sum(rated) / len(rated), 1) if rated else None,
+        **{k: str(data.get(k) or "") for k in ("summary", "strength", "improve")},
+    )
+
+
+@app.post("/interview/scorecard", response_model=Scorecard)
+async def interview_scorecard(
+    req: ScorecardRequest,
+    x_sarvam_key: str | None = Header(default=None, alias="X-Sarvam-Key"),
+):
+    api_key = resolve_api_key(x_sarvam_key)
+    payload = {
+        "model": SARVAM_CHAT_MODEL,
+        "messages": build_scorecard_messages(
+            req.platform, req.title, req.statement_snippet,
+            [t.model_dump() for t in req.history], req.code, req.language,
+        ),
+        "temperature": 0.2,
+        "max_tokens": 700,
+        "reasoning_effort": None,
+    }
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        resp = await client.post(
+            f"{SARVAM_BASE_URL}/v1/chat/completions",
+            headers={"api-subscription-key": api_key, "Content-Type": "application/json"},
+            json=payload,
+        )
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=resp.status_code, detail=f"Sarvam chat error: {resp.text}")
+    raw = resp.json()["choices"][0]["message"].get("content") or ""
+    return parse_scorecard(raw, has_code=bool(req.code and req.code.strip()))
 
 
 @app.post("/stt")

@@ -9,6 +9,9 @@ const state = {
   mediaRecorder: null,
   audioChunks: [],
   recording: false,
+  lastCode: null,
+  lastLanguage: null,
+  session: 0,
 };
 
 const el = {
@@ -29,6 +32,8 @@ const el = {
   codeMeta: document.getElementById("codeMeta"),
   reviewCodeBtn: document.getElementById("reviewCodeBtn"),
   statusLine: document.getElementById("statusLine"),
+  scoreBtn: document.getElementById("scoreBtn"),
+  scoreResult: document.getElementById("scoreResult"),
 };
 
 let currentAudio = null;
@@ -54,6 +59,7 @@ function updateUI() {
   el.codingPauseBtn.disabled = !state.active || state.busy || state.codingPaused;
   el.reviewCodeBtn.disabled = !state.active || state.busy;
   el.replayBtn.disabled = !state.lastAudioUrl || state.codingPaused;
+  el.scoreBtn.disabled = !state.active || state.busy || !state.history.length;
   el.codeMeta.textContent = state.codingPaused ? "Silent while coding" : "Ready";
 }
 
@@ -139,6 +145,7 @@ async function playTTS(text) {
     const data = await resp.json();
     const audioSrc = `data:${data.mime_type};base64,${data.audio_base64}`;
     state.lastAudioUrl = audioSrc;
+    if (state.codingPaused) return; // paused while audio was loading
     if (currentAudio) currentAudio.pause();
     currentAudio = new Audio(audioSrc);
     currentAudio.play().catch(() => {});
@@ -192,6 +199,10 @@ async function sendInterviewTurn({ includeCode = false, overrideStage = null } =
     }
 
     const data = await resp.json();
+    if (includeCode && ctx.code) {
+      state.lastCode = ctx.code;
+      state.lastLanguage = ctx.language;
+    }
       state.history.push({
     role: "user",
     content: userMsg || (includeCode ? "[Submitted code for review]" : "[Continued]"),
@@ -219,6 +230,10 @@ el.startBtn.addEventListener("click", async () => {
   state.stage = "approach";
   state.codingPaused = false;
   state.history = [];
+  state.session += 1;
+  state.lastCode = null;
+  state.lastLanguage = null;
+  el.scoreResult.replaceChildren();
   state.lastAudioUrl = null;
   el.startBtn.textContent = "Restart Interview";
 
@@ -363,6 +378,81 @@ el.reviewCodeBtn.addEventListener("click", () => {
   sendInterviewTurn({ includeCode: el.includeCode.checked, overrideStage: nextStage });
 });
 
+const SCORE_LABELS = {
+  approach: "Approach",
+  complexity: "Complexity",
+  edge_cases: "Edge cases",
+  code: "Code",
+  communication: "Communication",
+};
+
+function renderScorecard(card) {
+  const line = (text, className = "") => {
+    const node = document.createElement("div");
+    node.textContent = text;
+    node.className = className;
+    return node;
+  };
+  const rows = Object.entries(SCORE_LABELS).map(([key, label]) => {
+    const value = card.scores[key];
+    const row = line("", "score-row");
+    const meter = document.createElement("meter");
+    meter.max = 5;
+    meter.value = value ?? 0;
+    meter.setAttribute("aria-label", label);
+    row.append(line(label), meter, line(value == null ? "n/a" : `${value}/5`));
+    return row;
+  });
+  el.scoreResult.replaceChildren(
+    line(card.overall == null ? "Not enough to score" : `Overall ${card.overall} / 5`, "score-total"),
+    ...rows,
+    line(card.summary),
+    line(`Strength: ${card.strength}`),
+    line(`Work on: ${card.improve}`)
+  );
+}
+
+el.scoreBtn.addEventListener("click", async () => {
+  if (state.busy) return;
+  if (state.recording) stopRecording();
+  const session = state.session;
+  state.busy = true;
+  updateUI();
+  setStatus("Scoring your interview...");
+  try {
+    if (el.includeCode.checked) {
+      // Grab the newest code; keep the last reviewed copy if the tab can't be read
+      const ctx = await scrapeTabContext(true).catch(() => null);
+      if (ctx?.code && ctx.title === state.problem.title) {
+        state.lastCode = ctx.code;
+        state.lastLanguage = ctx.language;
+      }
+    }
+    const resp = await fetch(`${el.backendUrl.value.trim()}/interview/scorecard`, {
+      method: "POST",
+      headers: getHeaders(true),
+      body: JSON.stringify({
+        platform: state.problem.platform,
+        title: state.problem.title,
+        statement_snippet: state.problem.statement_snippet,
+        history: state.history,
+        code: el.includeCode.checked ? state.lastCode : null,
+        language: state.lastLanguage,
+      }),
+    });
+    if (!resp.ok) throw new Error((await resp.text()) || `HTTP ${resp.status}`);
+    const card = await resp.json();
+    if (session !== state.session) return; // interview was restarted
+    renderScorecard(card);
+    setStatus("Scorecard ready.");
+  } catch (err) {
+    setStatus(`Error: ${err.message}`);
+  } finally {
+    state.busy = false;
+    updateUI();
+  }
+});
+
 el.replayBtn.addEventListener("click", () => {
   if (state.lastAudioUrl) {
     if (currentAudio) currentAudio.pause();
@@ -372,4 +462,3 @@ el.replayBtn.addEventListener("click", () => {
 });
 
 updateUI();
-
