@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from prompts import InterviewStage, build_messages, build_scorecard_messages
+from prompts import InterviewStage, LanguageCode, build_messages, build_scorecard_messages
 
 load_dotenv()
 
@@ -22,6 +22,7 @@ SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 
 app = FastAPI(title="CodeOwl Mock Interview API")
 
+# Set EXTENSION_ORIGIN=chrome-extension://<ID> in .env to allow only your extension
 ORIGIN_REGEX = re.escape(os.getenv("EXTENSION_ORIGIN", "")) or r"chrome-extension://[a-p]{32}"
 
 
@@ -66,6 +67,7 @@ class InterviewTurnRequest(BaseModel):
     code: str | None = None
     language: str | None = None
     cursor_line: int | None = None
+    reply_language: LanguageCode = "en-IN"
     history: list[HistoryTurn] = Field(default_factory=list)
 
 
@@ -83,6 +85,7 @@ class ScorecardRequest(BaseModel):
     history: list[HistoryTurn] = Field(min_length=1)
     code: str | None = None
     language: str | None = None
+    reply_language: LanguageCode = "en-IN"
 
 
 class Scorecard(BaseModel):
@@ -170,13 +173,14 @@ async def interview_turn(
         language=req.language if req.include_code else None,
         cursor_line=req.cursor_line if req.include_code else None,
         history=[t.model_dump() for t in req.history],
+        reply_language=req.reply_language,
     )
 
     payload = {
         "model": SARVAM_CHAT_MODEL,
         "messages": messages,
         "temperature": 0.6,
-        "max_tokens": 500,
+        "max_tokens": 900,  # Indic scripts need more tokens
         "reasoning_effort": None,
     }
 
@@ -236,10 +240,10 @@ async def interview_scorecard(
         "model": SARVAM_CHAT_MODEL,
         "messages": build_scorecard_messages(
             req.platform, req.title, req.statement_snippet,
-            [t.model_dump() for t in req.history], req.code, req.language,
+            [t.model_dump() for t in req.history], req.code, req.language, req.reply_language,
         ),
         "temperature": 0.2,
-        "max_tokens": 700,
+        "max_tokens": 1200,
         "reasoning_effort": None,
     }
     async with httpx.AsyncClient(timeout=45.0) as client:

@@ -7,10 +7,14 @@
 ##  Features
 
 * **Voice-First Interview Loop:** Speak your approach naturally using **Saaras (`saaras:v3`)** STT (with automatic 25-second chunking for up to 60 seconds of continuous speech) and hear concise interviewer follow-ups via **Bulbul (`bulbul:v3`)** TTS.
+* **Indic Language Replies:** Choose English or 10 Indian languages for interviewer replies and scorecard feedback. The selected language is remembered between sessions.
 * **Structured Interview Stages:** Automatically guides you through a realistic interview flow: `approach` → `edge_case` → `brute_code` → `optimize` → `debrief`
 * **Coding Pause (Mute Mode):** Click **Start Coding (Mute)** to silence the interviewer while you implement your solution distraction-free.
 * **Opt-In Live Code Review:** When you're ready, click **Review My Code** to scrape your current **Monaco** editor code and cursor line directly from LeetCode for targeted feedback.
+* **Interview Scorecard:** After the session, generate a 1–5 score for approach, complexity, edge cases, code, and communication, plus a summary and improvement tip.
 * **BYOK & Local Backend:** Supports setting your Sarvam API key in `.env` on the FastAPI backend or passing it directly from the Side Panel settings (`X-Sarvam-Key`).
+
+Supported reply languages: **English, Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, and Odia**.
 
 ---
 
@@ -38,13 +42,13 @@ CodeOwl/
 ├── codeowl-backend/
 │   ├── main.py            # FastAPI server (/stt, /interview/turn, /tts)
 │   ├── prompts.py         # Stage-aware interviewer system prompts
-│   ├── requirements.txt   # Python dependencies
 │   └── .env               # SARVAM_API_KEY (gitignored)
 ├── codeowl-extension/
 │   ├── manifest.json      # Chrome MV3 manifest (sidePanel, scripting, activeTab)
 │   ├── sidepanel.html     # Side panel UI
 │   ├── sidepanel.js       # Audio chunking, LeetCode scraping, and interview state machine
 │   └── background.js      # Extension action -> open side panel
+├── requirements.txt       # Python dependencies
 └── README.md
 ```
 
@@ -59,7 +63,7 @@ CodeOwl/
 cd codeowl-backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1   # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r ..\requirements.txt
 ```
 
 Add your key to `codeowl-backend/.env`:
@@ -83,5 +87,7 @@ uvicorn main:app --reload
 
 1. Open any **LeetCode** problem and open the **CodeOwl** Side Panel.
 2. Click **Start Mock Interview** to load the problem.
-3. Click **Speak (Saaras)** to explain your approach, hit **Send Turn**, and listen to the follow-up.
-4. Click **Start Coding (Mute)** while writing your solution, then **Review My Code** for feedback and optimization tips.
+3. Select a **Reply language** if you want the interviewer in another supported language.
+4. Click **Speak (Saaras)** to explain your approach, hit **Send Turn**, and listen to the follow-up.
+5. Click **Start Coding (Mute)** while writing your solution, then **Review My Code** for feedback and optimization tips.
+6. When the session is finished, click **Score My Interview** for a performance scorecard.

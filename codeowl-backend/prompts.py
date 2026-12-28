@@ -2,6 +2,24 @@ from typing import Literal
 
 InterviewStage = Literal["approach", "edge_case", "brute_code", "optimize", "debrief"]
 
+LanguageCode = Literal[
+    "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN", "pa-IN", "od-IN"
+]
+LANGUAGE_NAMES = {
+    "en-IN": "English", "hi-IN": "Hindi", "bn-IN": "Bengali", "ta-IN": "Tamil",
+    "te-IN": "Telugu", "kn-IN": "Kannada", "ml-IN": "Malayalam", "mr-IN": "Marathi",
+    "gu-IN": "Gujarati", "pa-IN": "Punjabi", "od-IN": "Odia",
+}
+
+
+def language_rule(code: str, fields: str) -> str:
+    return (
+        f"Write {fields} in {LANGUAGE_NAMES[code]}, using its native script, even if the candidate "
+        "uses another language. Keep code identifiers and common DSA terms in English. "
+        "Keep JSON keys and next_stage values exactly in English."
+    )
+
+
 STAGE_INSTRUCTIONS: dict[str, str] = {
     "approach": (
         "The candidate is explaining their initial approach. "
@@ -78,6 +96,7 @@ def build_messages(
     language: str | None = None,
     cursor_line: int | None = None,
     history: list[dict[str, str]] | None = None,
+    reply_language: str = "en-IN",
 ) -> list[dict[str, str]]:
     messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
 
@@ -86,6 +105,7 @@ def build_messages(
         f"Problem: {title}",
         f"Current Stage: {stage}",
         f"Stage Goal: {STAGE_INSTRUCTIONS[stage]}",
+        language_rule(reply_language, 'the "reply" value'),
     ]
     if statement_snippet:
         context_parts.append(f"Problem Snippet:\n{statement_snippet[:1500]}")
@@ -126,7 +146,7 @@ Output ONLY a raw JSON object:
 """
 
 
-def build_scorecard_messages(platform, title, statement_snippet, history, code, language):
+def build_scorecard_messages(platform, title, statement_snippet, history, code, language, reply_language="en-IN"):
     transcript = "\n".join(
         f"{'Candidate' if t['role'] == 'user' else 'Interviewer'}: {t['content']}" for t in history[-30:]
     )
@@ -137,6 +157,6 @@ def build_scorecard_messages(platform, title, statement_snippet, history, code, 
     trimmed = trim_code_window(code, None)
     parts.append(f"Latest code [{language or 'unknown'}]:\n{trimmed}" if trimmed else "No code was submitted.")
     return [
-        {"role": "system", "content": SCORECARD_PROMPT},
+        {"role": "system", "content": SCORECARD_PROMPT + language_rule(reply_language, "summary, strength and improve")},
         {"role": "user", "content": "\n\n".join(parts)},
     ]

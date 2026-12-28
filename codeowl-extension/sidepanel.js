@@ -32,6 +32,7 @@ const el = {
   codeMeta: document.getElementById("codeMeta"),
   reviewCodeBtn: document.getElementById("reviewCodeBtn"),
   statusLine: document.getElementById("statusLine"),
+  replyLanguage: document.getElementById("replyLanguage"),
   scoreBtn: document.getElementById("scoreBtn"),
   scoreResult: document.getElementById("scoreResult"),
 };
@@ -139,7 +140,7 @@ async function playTTS(text) {
     const resp = await fetch(`${el.backendUrl.value.trim()}/tts`, {
       method: "POST",
       headers: getHeaders(true),
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, language_code: el.replyLanguage.value }),
     });
     if (!resp.ok) return;
     const data = await resp.json();
@@ -185,6 +186,7 @@ async function sendInterviewTurn({ includeCode = false, overrideStage = null } =
       language: includeCode ? ctx.language : null,
       cursor_line: includeCode ? ctx.cursorLine : null,
       history: state.history,
+      reply_language: el.replyLanguage.value,
     };
 
     const resp = await fetch(`${el.backendUrl.value.trim()}/interview/turn`, {
@@ -438,6 +440,7 @@ el.scoreBtn.addEventListener("click", async () => {
         history: state.history,
         code: el.includeCode.checked ? state.lastCode : null,
         language: state.lastLanguage,
+        reply_language: el.replyLanguage.value,
       }),
     });
     if (!resp.ok) throw new Error((await resp.text()) || `HTTP ${resp.status}`);
@@ -462,3 +465,11 @@ el.replayBtn.addEventListener("click", () => {
 });
 
 updateUI();
+
+// Remember the chosen reply language
+chrome.storage.local.get("replyLanguage").then(({ replyLanguage }) => {
+  if (replyLanguage) el.replyLanguage.value = replyLanguage;
+});
+el.replyLanguage.addEventListener("change", () => {
+  chrome.storage.local.set({ replyLanguage: el.replyLanguage.value });
+});
