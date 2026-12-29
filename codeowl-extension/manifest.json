@@ -3,11 +3,17 @@
   "name": "CodeOwl — Mock Interview Companion",
   "version": "1.0.0",
   "description": "Voice-first DSA mock interviewer powered by Sarvam AI.",
-  "permissions": ["sidePanel", "activeTab", "scripting", "storage"],
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
   "host_permissions": [
     "https://leetcode.com/*",
     "http://127.0.0.1:8000/*",
-    "http://localhost:8000/*"
+    "http://localhost:8000/*",
+    "https://codeowl-y0u5.onrender.com/*"
   ],
   "background": {
     "service_worker": "background.js"
